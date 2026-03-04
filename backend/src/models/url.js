@@ -4,12 +4,12 @@ const urlSchema = new mongoose.Schema({
     longUrl: String,      // The destination (e.g., https://google.com)
     shortCode: String,    // The Base62 slug (e.g., "3Xp")
   
-  // RESUME FEATURE: Self-Destruct
+  // Self-Destruct
     expiresAt: Date,      // Null if it never expires
     maxClicks: Number,    // Optional: Delete after X clicks
     clickCount: Number,   // To track against maxClicks
   
-  // RESUME FEATURE: Geofencing (Optional destination mapping)
+  // Geofencing (Optional destination mapping)
     geoRules: {           // Example: { "US": "us-site.com", "IN": "in-site.com" }
         type: Map,
         of: String
