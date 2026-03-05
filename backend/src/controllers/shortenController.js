@@ -1,45 +1,68 @@
-// purpose of this controller:
-// it is to handle the logic for creating a shortened URL. 
-// When a user submits a long URL to be shortened, 
-// this controller will receive the request, 
-// validate the input, 
-// generate a unique short code using the encoder service, 
-// save the mapping of the short code to the original long URL in the database, 
-// and return the shortened URL to the user.
+// create a short link record from user input and return the final short url.
 
-const URL = require('../models/url')
+const UrlModel = require('../models/url')
 const { encode } = require('../services/encoder')
 
 const createShortUrl = async (req, res) => {
     try {
-        const {longUrl, expiresAt, maxClicks, geoRules} = req.body;
+        const { longUrl, expiresAt, maxClicks, geoRules } = req.body
 
-        // create a new URL entry in the database with the provided longUrl and other optional parameters
-        const urlEntry = new URL({
-            longUrl,
-            expiresAt: expiresAt ? new Date(expiresAt) : null, // convert expiresAt to a Date object if provided, otherwise set it to null
-            maxClicks: maxClicks || null, // set maxClicks to the provided value or null if not provided
+        if (!longUrl) {
+            return res.status(400).json({ error: 'longUrl is required' })
+        }
+
+        let normalizedLongUrl
+        try {
+            normalizedLongUrl = new globalThis.URL(longUrl).toString()
+        } catch (error) {
+            return res.status(400).json({ error: 'longUrl must be a valid URL' })
+        }
+
+        if (maxClicks != null && (!Number.isInteger(maxClicks) || maxClicks <= 0)) {
+            return res.status(400).json({ error: 'maxClicks must be a positive integer' })
+        }
+
+        const urlEntry = new UrlModel({
+            longUrl: normalizedLongUrl,
+            expiresAt: expiresAt ? new Date(expiresAt) : null,
+            maxClicks: maxClicks || null,
             geoRules,
-            clickCount: 0 // initialize clickCount to 0
-            
-        });
+            clickCount: 0
+        })
 
-        // generate a unique short code using the encoder service, passing the MongoDB document ID of the newly created URL entry as the input to the encoder function. This will create a short code that is unique to this URL entry.
-        const timestamp = Date.now()
-        urlEntry.shortCode = encode(timestamp) // we can use the timestamp as the input to the encoder function to generate a unique short code based on the current time. This ensures that each short code is unique and can be easily generated without needing to check for duplicates in the database.
-        await urlEntry.save() // save the URL entry to the database, which will persist the mapping of the short code to the original long URL along with any additional metadata (like expiration time, max clicks, geofencing rules, etc.)
+        if (expiresAt && Number.isNaN(urlEntry.expiresAt.getTime())) {
+            return res.status(400).json({ error: 'expiresAt must be a valid date' })
+        }
+
+        // mix time and random digits so parallel requests rarely collide.
+        let shortCode
+        for (let attempt = 0; attempt < 5; attempt++) {
+            const candidate = encode(Date.now() * 1000 + Math.floor(Math.random() * 1000))
+            const exists = await UrlModel.exists({ shortCode: candidate })
+            if (!exists) {
+                shortCode = candidate
+                break
+            }
+        }
+
+        if (!shortCode) {
+            return res.status(500).json({ error: 'Could not generate a unique short code' })
+        }
+
+        urlEntry.shortCode = shortCode
+        await urlEntry.save()
 
         res.status(201).json({
-            message: "Short URL created successfully",
-            shortUrl: `${req.protocol}://${req.get('host')}/${urlEntry.shortCode}`, // construct the full shortened URL using the request's protocol and host, combined with the generated short code. This is the URL that will be returned to the user for accessing the original long URL through the redirection logic.
+            message: 'Short URL created successfully',
+            shortUrl: `${req.protocol}://${req.get('host')}/${urlEntry.shortCode}`,
             shortCode: urlEntry.shortCode
-        });
+        })
 
 
-    }catch (error) {
+    } catch (error) {
         console.error(error)
-        res.status(500).json({error: "Failed to create short URL"})
+        res.status(500).json({ error: 'Failed to create short URL' })
     }
-};
+}
 
-module.exports = { createShortUrl };
+module.exports = { createShortUrl }

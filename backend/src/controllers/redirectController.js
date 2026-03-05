@@ -1,39 +1,40 @@
 const URL = require('../models/url.js');
-const {decode} = require('../services/encoder.js'); // we use {} because encoder.js exports multiple functions, and we only want the decode function here. (Named exports) 
 
 
 const handleRedirect = async (req, res) => {
     try {
-        const {shortCode} = req.params // extract the shortCode from the request parameters (e.g., "3Xp" from "/3Xp")
+        // read the short code from the route path.
+        const {shortCode} = req.params
         
-        // find the url in the db.
-        const urlEntry = await URL.findOne({shortCode}) // look for a document in the url collection where the shortCode matches the one we extracted from the request parameters, this will return the corresponding url entry if it exists.
+        // load the saved link for this short code.
+        const urlEntry = await URL.findOne({shortCode})
         if (!urlEntry){
             return res.status(404).send("URL NOT FOUND!")
         }
 
-        // time based self destruct
+        // block access after the expiry time.
         if (urlEntry.expiresAt && new Date() > urlEntry.expiresAt){
             return res.status(410).send("LINK HAS EXPIRED")
         }
 
-        // click based self destruct
+        // block access after max click limit is reached.
         if (urlEntry.maxClicks && urlEntry.clickCount >= urlEntry.maxClicks){
             return res.status(410).send("MAXIMUM CLICKS REACHED")
         }
 
-        // geofencing
-        let dest = urlEntry.longUrl // default destination is the longUrl stored in the database
+        // default destination is the original long url.
+        let dest = urlEntry.longUrl
         if (urlEntry.geoRules && urlEntry.geoRules.has(req.userCountry)){
-            dest = urlEntry.geoRules.get(req.userCountry) // if there are geofencing rules and there is a rule for the user's country, we override the destination with the one specified in the geofencing rules for that country.
+            // if a country override exists, redirect to that location instead.
+            dest = urlEntry.geoRules.get(req.userCountry)
         }
 
-        // update click count
+        // store each successful redirect so click limits can be enforced.
         urlEntry.clickCount += 1
-        await urlEntry.save() // save the updated click count back to the database
+        await urlEntry.save()
 
-        // redirect to the destination URL
-        return res.redirect(dest) // send a redirect response to the client, which will cause the client's browser to navigate to the destination URL.
+        // send http redirect response to the chosen destination.
+        return res.redirect(dest)
 
     } catch (error) {
 

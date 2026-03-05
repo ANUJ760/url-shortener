@@ -1,23 +1,38 @@
-const CHAR = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/='; // Base62, A-Z, a-z, 0-9, +, /, =.
-const base = CHAR.length;
+const CHAR = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+const base = CHAR.length
 
-// encoding a DB integer ID to a string
-
-export const encode = (num) => {
-    let str = "";
-    while (num > 0) {
-        str += CHAR[num % base]
-        num = Math.floor(num / base); 
+// convert a non negative number into a base62 string.
+const encode = (num) => {
+    let value = Number(num)
+    if (!Number.isFinite(value) || value < 0) {
+        throw new Error('encode expects a non-negative finite number')
     }
-    return str || CHAR[0]; // Return 'A' for 0, as a special case when the input is 0.
+
+    let str = ''
+    while (value > 0) {
+        str = CHAR[value % base] + str
+        value = Math.floor(value / base)
+    }
+
+    return str || CHAR[0]
 }
 
-// decoding a string back to a DB integer ID
+// convert the base62 string back into the original number.
+const decode = (str) => {
+    if (typeof str !== 'string' || str.length === 0) {
+        throw new Error('decode expects a non-empty string')
+    }
 
-export const decode = (str) => {
-    let num = 0;
+    let num = 0
     for (let i = 0; i < str.length; i++) {
-        num = num * base + CHAR.indexOf(str[i]); // Multiply the current number by the base and add the index of the current character. 
+        const index = CHAR.indexOf(str[i])
+        if (index === -1) {
+            throw new Error('decode received an invalid character')
+        }
+        num = num * base + index
     }
-    return num;
+
+    return num
 }
+
+module.exports = { encode, decode }

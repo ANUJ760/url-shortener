@@ -1,22 +1,22 @@
 const mongoose = require('mongoose');
 
 const urlSchema = new mongoose.Schema({
-    longUrl: String,      // The destination (e.g., https://google.com)
-    shortCode: String,    // The Base62 slug (e.g., "3Xp")
+    longUrl: String,      // destination url to open after redirect.
+    shortCode: String,    // short slug used in the public route.
   
-  // Self-Destruct
-    expiresAt: Date,      // Null if it never expires
-    maxClicks: Number,    // Optional: Delete after X clicks
-    clickCount: Number,   // To track against maxClicks
+  // self destruct controls.
+    expiresAt: Date,      // null means no time based expiry.
+    maxClicks: Number,    // optional max allowed redirects.
+    clickCount: Number,   // running counter for redirects.
   
-  // Geofencing (Optional destination mapping)
-    geoRules: {           // Example: { "US": "us-site.com", "IN": "in-site.com" }
+  // optional country specific redirect targets.
+    geoRules: {           // example: { "us": "https://site.com/us" }
         type: Map,
         of: String
     }, 
-}, {timestamps: true}); // Automatically adds createdAt and updatedAt fields
+}, {timestamps: true}); // adds createdat and updatedat automatically.
 
-urlSchema.index({ shortCode: 1 }, { unique: true }); // Ensure shortCode is unique
-// shortCode is indexed for fast lookups
+urlSchema.index({ shortCode: 1 }, { unique: true }); // prevent duplicate short codes.
+// this index also speeds up redirect lookup by short code.
 
 module.exports = mongoose.model('Url', urlSchema);
