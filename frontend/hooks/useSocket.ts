@@ -2,18 +2,34 @@
 import { useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 
+export type ClickEvent = {
+    shortCode: string
+    destination: string
+    country: string
+    clickCount: number
+    clickedAt: string
+}
+
 export const useSocket = () => {
-    const [clicks, setClicks] = useState<any[]>([]);
+    const [clicks, setClicks] = useState<ClickEvent[]>([]);
     const [totalClicks, setTotalClicks] = useState(0);
+    const [connected, setConnected] = useState(false)
 
     useEffect(() => {
-        // Connect to your Node.js backend
-        const socket: Socket = io('http://localhost:5000');
+        const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'
+        const socket: Socket = io(backendUrl);
 
-        socket.on('url-click', (data) => {
-            console.log('New click received:', data);
+        socket.on('connect', () => {
+            setConnected(true)
+        })
+
+        socket.on('disconnect', () => {
+            setConnected(false)
+        })
+
+        socket.on('url-click', (data: ClickEvent) => {
             setTotalClicks((prev) => prev + 1);
-            setClicks((prev) => [data, ...prev].slice(0, 5)); // Keep last 5 clicks
+            setClicks((prev) => [data, ...prev].slice(0, 8));
         });
 
         return () => {
@@ -21,5 +37,5 @@ export const useSocket = () => {
         };
     }, []);
 
-    return { totalClicks, clicks };
+    return { totalClicks, clicks, connected };
 };

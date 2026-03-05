@@ -1,65 +1,198 @@
-import Image from "next/image";
+'use client'
+
+import { FormEvent, useMemo, useState } from 'react'
+import { ClickEvent, useSocket } from '@/hooks/useSocket'
+
+type CreateResponse = {
+  message: string
+  shortUrl: string
+  shortCode: string
+}
+
+type FormState = {
+  longUrl: string
+  expiresAt: string
+  maxClicks: string
+}
+
+const initialForm: FormState = {
+  longUrl: '',
+  expiresAt: '',
+  maxClicks: '',
+}
 
 export default function Home() {
+  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'
+  const { clicks, totalClicks, connected } = useSocket()
+  const [form, setForm] = useState<FormState>(initialForm)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [created, setCreated] = useState<CreateResponse | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const shortUrlPreview = useMemo(() => {
+    if (!created?.shortUrl) {
+      return ''
+    }
+    return created.shortUrl
+  }, [created])
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setCopied(false)
+    setCreated(null)
+
+    if (!form.longUrl.trim()) {
+      setError('long url is required')
+      return
+    }
+
+    const payload: {
+      longUrl: string
+      expiresAt?: string
+      maxClicks?: number
+    } = { longUrl: form.longUrl.trim() }
+
+    if (form.expiresAt) {
+      payload.expiresAt = new Date(form.expiresAt).toISOString()
+    }
+
+    if (form.maxClicks) {
+      payload.maxClicks = Number(form.maxClicks)
+    }
+
+    try {
+      setIsSubmitting(true)
+      const response = await fetch(`${backendUrl}/api/shorten`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+
+      const data = await response.json()
+      if (!response.ok) {
+        setError(data.error || 'failed to create short url')
+        return
+      }
+
+      setCreated(data as CreateResponse)
+    } catch {
+      setError('could not reach backend, check if backend is running')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const copyShortUrl = async () => {
+    if (!shortUrlPreview) {
+      return
+    }
+    await navigator.clipboard.writeText(shortUrlPreview)
+    setCopied(true)
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+    <main className="page">
+      <section className="hero">
+        <p className="eyebrow">url shortener</p>
+        <h1>ship links that expire, limit clicks, and stream activity live.</h1>
+        <p className="subtitle">
+          frontend is connected to your express + socket io backend at{' '}
+          <code>{backendUrl}</code>
+        </p>
+      </section>
+
+      <section className="grid">
+        <article className="panel">
+          <h2>create short link</h2>
+          <form className="form" onSubmit={onSubmit}>
+            <label>
+              long url
+              <input
+                type="url"
+                placeholder="https://example.com/very-long-url"
+                value={form.longUrl}
+                onChange={(event) => setForm((prev) => ({ ...prev, longUrl: event.target.value }))}
+                required
+              />
+            </label>
+
+            <div className="row">
+              <label>
+                expires at (optional)
+                <input
+                  type="datetime-local"
+                  value={form.expiresAt}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, expiresAt: event.target.value }))
+                  }
+                />
+              </label>
+
+              <label>
+                max clicks (optional)
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="100"
+                  value={form.maxClicks}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, maxClicks: event.target.value }))
+                  }
+                />
+              </label>
+            </div>
+
+            <button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'creating...' : 'create short link'}
+            </button>
+          </form>
+
+          {error && <p className="error">{error}</p>}
+
+          {created && (
+            <div className="result">
+              <p className="label">short link ready</p>
+              <a href={created.shortUrl} target="_blank" rel="noreferrer">
+                {created.shortUrl}
+              </a>
+              <div className="result-actions">
+                <button type="button" onClick={copyShortUrl}>
+                  {copied ? 'copied' : 'copy link'}
+                </button>
+                <span>code: {created.shortCode}</span>
+              </div>
+            </div>
+          )}
+        </article>
+
+        <article className="panel">
+          <h2>live clicks</h2>
+          <div className="stats">
+            <div>
+              <span className="value">{totalClicks}</span>
+              <span className="muted">click events received</span>
+            </div>
+            <div className={`socket ${connected ? 'on' : 'off'}`}>
+              socket {connected ? 'connected' : 'disconnected'}
+            </div>
+          </div>
+
+          <ul className="feed">
+            {clicks.length === 0 && <li className="empty">no click events yet</li>}
+            {clicks.map((click: ClickEvent, index) => (
+              <li key={`${click.shortCode}-${click.clickedAt}-${index}`}>
+                <p>
+                  <strong>/{click.shortCode}</strong> opened from {click.country || 'unknown'}
+                </p>
+                <p className="muted">total clicks: {click.clickCount}</p>
+                <p className="muted">{new Date(click.clickedAt).toLocaleString()}</p>
+              </li>
+            ))}
+          </ul>
+        </article>
+      </section>
+    </main>
+  )
 }
