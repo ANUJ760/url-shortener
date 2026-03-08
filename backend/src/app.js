@@ -17,6 +17,9 @@ const io = new Server(server, {
 // parse json bodies so req.body works for api requests.
 app.use(express.json())
 
+// trust first proxy so req.ip and req.protocol work behind reverse proxies.
+app.set('trust proxy', 1)
+
 // allow browser requests from frontend during local development.
 app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', frontendOrigin)

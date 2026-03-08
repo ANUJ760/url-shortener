@@ -3,7 +3,7 @@ const geoip = require('geoip-lite')
 
 const geofence = (req, res, next) => {
     const forwarded = req.headers['x-forwarded-for']
-    const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded || req.connection.remoteAddress || '')
+    const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded || req.ip || '')
         .split(',')[0]
         .trim()
 
