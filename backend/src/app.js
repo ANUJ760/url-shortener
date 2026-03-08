@@ -15,6 +15,18 @@ const io = new Server(server, {
 // parse json bodies so req.body works for api requests.
 app.use(express.json())
 
+// allow browser requests from frontend during local development.
+app.use((req, res, next) => {
+    const frontendOrigin = process.env.FRONTEND_ORIGIN || '*'
+    res.header('Access-Control-Allow-Origin', frontendOrigin)
+    res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept')
+    res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+    if (req.method === 'OPTIONS') {
+        return res.sendStatus(204)
+    }
+    next()
+})
+
 // expose the socket server so other files can emit realtime events.
 app.set('socketio', io)
 

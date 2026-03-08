@@ -1,6 +1,7 @@
 'use client'
 
-import { FormEvent, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import type { FormEventHandler } from 'react'
 import { ClickEvent, useSocket } from '@/hooks/useSocket'
 
 type CreateResponse = {
@@ -37,7 +38,7 @@ export default function Home() {
     return created.shortUrl
   }, [created])
 
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit: FormEventHandler<HTMLFormElement> = async (event) => {
     event.preventDefault()
     setError('')
     setCopied(false)

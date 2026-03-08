@@ -33,6 +33,17 @@ const handleRedirect = async (req, res) => {
         urlEntry.clickCount += 1
         await urlEntry.save()
 
+        const io = req.app.get('socketio')
+        if (io) {
+            io.emit('url-click', {
+                shortCode: urlEntry.shortCode,
+                destination: dest,
+                country: req.userCountry || 'unknown',
+                clickCount: urlEntry.clickCount,
+                clickedAt: new Date().toISOString()
+            })
+        }
+
         // send http redirect response to the chosen destination.
         return res.redirect(dest)
 
