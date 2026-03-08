@@ -8,8 +8,10 @@ require('dotenv').config()
 const app = express()
 const server = http.createServer(app)
 
+const frontendOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:3000'
+
 const io = new Server(server, {
-    cors: { origin: '*' }
+    cors: { origin: frontendOrigin }
 })
 
 // parse json bodies so req.body works for api requests.
@@ -17,7 +19,6 @@ app.use(express.json())
 
 // allow browser requests from frontend during local development.
 app.use((req, res, next) => {
-    const frontendOrigin = process.env.FRONTEND_ORIGIN || '*'
     res.header('Access-Control-Allow-Origin', frontendOrigin)
     res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept')
     res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
